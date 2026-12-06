@@ -1,0 +1,6 @@
+{
+  "name": "GENESIS",
+  "description": "A portrait life-simulation town builder where people live from birth to death by their own free will.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

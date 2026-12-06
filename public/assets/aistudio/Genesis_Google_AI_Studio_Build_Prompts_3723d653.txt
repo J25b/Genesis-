@@ -1,0 +1,183 @@
+﻿GENESIS: MASTER PROMPT (ALL PHASES)
+
+You are building a game called GENESIS in Google AI Studio Build mode. This message holds the complete plan for all 11 phases. Read all of it carefully, then build ONLY Phase 1 now and stop. Later I will type "Build Phase N" and you build only that phase. Never build ahead. Never rewrite earlier phases unless I ask. Never add features I did not ask for. After each phase tell me: (1) what you built, (2) how to test it on a phone, (3) what is not done yet.
+
+THE GAME IN SIMPLE WORDS
+Genesis is a life simulation seen from above, like SimCity, but about people's whole lives. The player is a god-like watcher of a small town. They pick any country and era to start in, shape the town (roads, zones, buildings) and watch the people live from birth to death. The player never controls a person. People have free will: at big moments (study or work, partner, stay or leave, children, caring for parents) they decide for themselves from their personality, needs and circumstances. Children are born into the world their parents built.
+
+RULES FOR EVERY PHASE
+1. PORTRAIT ONLY. Design for a 9:16 phone screen (540 x 960 reference, scales to any phone). If the device is tilted sideways, do NOT rotate or re-layout: keep the portrait layout in a centred column with dark space on both sides. On desktop, show a centred portrait column (max 480px wide, full height).
+2. PHONE FIRST. Buttons at least 44px tall, text never smaller than 12px, main controls at the bottom within thumb reach.
+3. TECH. React + TypeScript + Tailwind. Use Three.js (npm package "three") for the town, with a fixed orthographic isometric camera (about 35 degrees down, turned 45 degrees). The camera pans and zooms but never rotates. Do NOT use the Gemini API and do NOT add a backend or login. The game runs fully in the browser.
+4. BRAIN AND EYES SEPARATED. Life-simulation logic lives in /src/sim as plain TypeScript (no Three.js, React or DOM code). Drawing lives in /src/render and only reads sim data. Screens and buttons live in /src/ui. Never mix them. The simulation must give the same history from the same random seed.
+5. CONTENT AS DATA. Everything that changes by country and era (colours, building looks, clothes, names, jobs, prices) lives in data files in /src/content/kits, never hard-coded.
+6. SIMPLE SHAPES FIRST. Boxes for buildings (visible roof and two side faces), capsules with a head for people. No large downloaded assets.
+7. SPEED. Smooth on a mid-range phone with 30 people on screen.
+8. Keep files small. Put a one-line comment at the top of each file saying what it does.
+
+LOOK
+The mood of the Netflix series Blue Eye Samurai (mood only, never copy its art): dusk light, bold dark outlines, crimson, gold and deep indigo, glowing lanterns. Colours: ink #0d0d14, panel #1a1a26, gold #d9a441, cream #f3e5c0, crimson #b3202a, indigo #151a3a, muted text #b8a98a. Headings in a Georgia-style serif. Panels near-black with thin gold borders. People look like small humans, never dots.
+
+=====================================
+PHASE 1: APP SHELL (build this now)
+=====================================
+1. Create the folders /src/sim, /src/render, /src/ui, /src/audio, /src/content/kits.
+2. Build the portrait game frame from rule 1.
+3. Build a screen router with four placeholder screens: Intro, Setup, Game, Settings. Start on Intro. Each screen has a gold serif title, one line of text and a gold button to the next screen.
+4. Add shared styles: colours, serif font, panel style, gold button style.
+5. Add global state: current screen, country, era, starting people, sound on or off.
+YOU SHOULD SEE: a dark page with a centred tall column (full screen on a phone); the same portrait layout when the phone is tilted; GENESIS in gold serif on the Intro screen; a Next button that moves through Intro, Setup, Game and Settings; no errors.
+
+=====================================
+PHASE 2: INTRO STORY (build when I say Build Phase 2)
+=====================================
+A full-screen animated intro in the portrait frame. It plays by itself, has a Skip button (top right, always visible) and ends on a title card with a gold Begin button that goes to Setup. No video file: use animated CSS or canvas and text that fades in line by line. Mood: cinematic, serious, poetic, dark indigo with gold light. About 8 to 10 seconds per scene.
+SCENES
+1. Black screen, faint stars. Text: "Before there were towns, there was only the land." A dark horizon slowly appears.
+2. Water and light spread over the land. Text: "Then came water. Then fire. Then the first spark of life." A small glowing point pulses.
+3. Tiny human silhouettes gather around a small fire at dusk. Text: "Small at first. Hungry. Curious. Never alone."
+4. A soft silhouette montage: huts, a market, lanterns, a town skyline. Text: "They built. They loved. They lost. They began again."
+5. Slow pull back to a miniature town seen from above, glowing at night. Text: "Every life is a choice. Every choice leaves a mark." then "You are not their ruler. You are the ground beneath their feet."
+6. Title card: GENESIS in large gold serif, a small line "A life, then another, then another." and a gold Begin button.
+Keep all the text in one easy-to-edit file. Add an empty function playIntroMusic() called when the intro starts and stopped when it ends (sound comes in Phase 9).
+YOU SHOULD SEE: six scenes playing one after another with fading text; Skip jumping to the title card at any moment; Begin leading to Setup; smooth playback on a phone.
+
+=====================================
+PHASE 3: SETUP SCREEN (build when I say Build Phase 3)
+=====================================
+The world setup screen in the portrait frame, top to bottom:
+1. Title "Set up your world" and a one-line subtitle.
+2. COUNTRY: a search box where the player can type ANY country (use a full country list), plus tappable chips: Egypt, Nigeria, Greece, India, Brazil, Japan, Mexico, Italy. The chosen country is highlighted in gold.
+3. ERA: four cards in a 2 by 2 grid: Ancient times (before 500 AD), Medieval (500 to 1500), Colonial (1500 to 1900), Modern (1900 to now).
+4. STARTING PEOPLE: three cards: 10, 20, 30.
+5. A large gold Begin Genesis button fixed at the bottom, disabled until a country and an era are chosen.
+On Begin: save the choices to global state, create a random world seed, show "Your world is being born..." for about 2 seconds, then go to the Game screen. If no content kit exists for the chosen country and era (only Egypt, Ancient times will exist at first), use the default kit and show a small note: "This world uses a placeholder look for now."
+YOU SHOULD SEE: typing "Nig" shows Nigeria to tap; chips and cards highlight in gold when chosen; Begin grey until country and era are chosen; after Begin, the Game screen shows the chosen country, era and number of people at the top.
+
+=====================================
+PHASE 4: THE LIFE SIMULATION BRAIN (build when I say Build Phase 4)
+=====================================
+No Three.js here. Pure TypeScript in /src/sim, plus a temporary text panel on the Game screen that prints what is happening.
+PEOPLE: id, name (from the content kit), sex, age, life stage, 5 personality traits from 0 to 10 (ambitious, cautious, kind, lazy, curious), 4 needs from 0 to 100 (money, happiness, health, belonging), birth circumstances (family id, family wealth tier: poor, modest, comfortable or rich, birthplace), job, partner, parents, children, alive or dead, and a life log of short dated sentences.
+TIME: a game clock in days and years with speeds pause, 1x, 2x, 4x. One game year takes about 25 real seconds at 1x (make it a setting). Also a day-and-night value from 0 to 1 that loops many times a year, for the visuals later.
+LIFE STAGES: infant 0 to 2, child 3 to 6, school age 7 to 17, young adult 18 to 29, adult 30 to 59, elder 60 and over. Death can happen at any age; the chance rises after 55 and depends on health and on whether a clinic exists.
+BIRTHS AND DEATHS: start with the chosen number of people grouped in families. Adult couples can have children, influenced by happiness, money and traits. Dead people go to an archive with their life log. The world keeps going through generations.
+SIX CHOICE POINTS (free will)
+1. Education, about age 12: study, or start working early.
+2. Career, about 18: farm, trade, craft, study further, or serve (jobs come from the content kit).
+3. Partner, about 22: look for a partner or stay single.
+4. Stay or leave, about 25: stay in town or try elsewhere.
+5. Children, about 28: now, later, or not.
+6. Care, about 50: care for an ageing parent or follow own goals.
+Score every option from traits, needs and circumstances (example: ambitious + a school nearby + family can afford it = more likely to study), add a small seeded random amount, take the highest. Keep all weights in one readable config file. Write a one-line reason in the life log for every decision.
+BONDS: family ties, friendships, partnerships and rivalries form through shared places and time. They change belonging and happiness and affect the Stay or leave and Care choices.
+TOWN CONDITIONS: keep five numbers the sim reads and buildings will change later: school availability, clinic availability, job availability, cost of living, safety.
+TESTS: the same seed gives the same history; 20 people survive 100 simulated years without errors; people are born and die.
+YOU SHOULD SEE: a text panel listing every person with name, age, life stage and job; a live event feed such as "Amina chose to study: she is ambitious and a school is nearby"; speed buttons that change the pace; after a few minutes babies born, elders dying and a new generation. No pictures yet, only text.
+
+=====================================
+PHASE 5: THE 3D TOWN VIEW (build when I say Build Phase 5)
+=====================================
+Draw the town from the simulation with Three.js. Only read from the sim, never change it.
+1. A Three.js scene with a fixed orthographic isometric camera, a ground with natural edges (a river along one side and low hills beyond it) and an invisible tile grid for walking and placing things.
+2. Plain-shape buildings with a visible roof and two shaded side faces: houses, a school, a clinic, a market and a temple or public building. Roads as flat strips. Simple trees.
+3. People are small capsule figures with a head and different colours. They walk on roads and paths between home, work and the market by time of day (home at night, work in the day, market in the afternoon) and stand still while sleeping or working.
+4. DAY AND NIGHT: a sun light that smoothly changes direction, colour and strength: soft morning, bright afternoon, warm sunset, deep blue night. Shadows move. At dusk and night, lanterns and the windows of occupied homes glow warm orange and the sky tint changes.
+5. TOUCH CONTROLS: one-finger drag pans inside the town bounds. Pinch zooms (snap to three levels: far, medium, close). Tapping a person selects them: a gold ring under their feet and a small gold arrow above. Tapping empty ground deselects. Mouse: drag, wheel, click.
+6. Use instanced meshes for many similar objects. Add a small fps counter that can be switched on in debug mode.
+YOU SHOULD SEE: a 3D-looking town at dusk with boxy houses, roads, a river and hills; small human-shaped figures walking the roads; light changing from morning to night with glowing lanterns and windows; smooth drag and pinch on a phone; a gold ring and arrow on a tapped person.
+
+=====================================
+PHASE 6: SIMCITY-STYLE INTERFACE AND TOOLS (build when I say Build Phase 6)
+=====================================
+Build the game screen like a classic city-builder, fitted to a portrait phone.
+LAYOUT
+- STATUS BAR (top): town fund in coins, date (year and season), population, a town mood face that changes with average happiness, and an advisor icon with a dot when there is a new tip.
+- NEWS TICKER: one slim line under it scrolling short events (births, deaths, milestones, warnings). Tap it for the full event log.
+- WORLD (middle): the town view with a small MINIMAP in the top-left corner; tapping it moves the camera there.
+- SPEED BUTTONS (right edge): pause, 1x, 2x, 4x.
+- TOOLBAR (bottom): Roads, Zones, Buildings, Decorate, Bulldoze, Query, Overlays. Tapping one opens a horizontal strip of tools above it, each with an icon, a name and a gold price. Tapping again closes it.
+- BOTTOM SHEET: slides up when a person or building is selected, with a Close button. It shows name, age, job, "born into" line, the 4 need bars and one status line such as "Considering: study at the temple or keep weaving?" with their top two traits. The player can only read this, never choose for them. A Read story button expands it to show the life log.
+TOOLS
+- ROADS: tap and drag to paint a road in a line on the grid. A price label follows the finger. Roads must connect to existing roads.
+- ZONES: tap and drag to paint areas as in SimCity, in three tints: Homes (green), Work and trade (amber), Civic (blue). Families build and fill homes and workplaces inside zones as the town grows.
+- BUILDINGS: School, Clinic, Market, Well, Temple. Choose one, see a green or red ghost preview, tap a valid tile to place it.
+- DECORATE: trees and lanterns, cheap, slightly raising happiness nearby.
+- BULLDOZE: tap or drag to remove things.
+- QUERY (question mark): tap any person, building or tile for an info card.
+- OVERLAYS: coloured maps one at a time: Education, Health, Happiness, Wealth, with a small legend bar. Tap again to return to normal.
+- UNDO: after any build action show an Undo button for 5 seconds.
+- When a tool is active, one-finger drag paints with the tool and two fingers pan. Show a one-time hint about this.
+EFFECTS: a school raises school availability; a clinic raises health and lowers death risk; a market adds jobs and trade; homes add housing; roads speed up walking. Show a short message when a change matters, for example "The new school opened. More children may study."
+ADVISORS: three advisors give short tips in a speech bubble when something needs attention (example: "Many children live too far from a school."): the Elder (general), the Scholar (education and work), the Healer (health).
+BUDGET: tapping the fund opens a simple panel with income per year, upkeep per year and balance. No sliders yet.
+FEEDBACK: a short vibration on a good placement and a different one on a blocked placement where the phone supports it; a brief red flash on invalid tiles with a one-line reason such as "Needs a road" or "Not enough coins".
+DESKTOP KEYS: R roads, Z zones, B buildings, D decorate, X bulldoze, Q query, O overlays, 1 2 3 speeds, Space pause, arrow keys pan, plus and minus zoom, Ctrl+Z undo.
+YOU SHOULD SEE: the full layout (status bar, ticker, minimap, speed buttons, bottom toolbar); dragging paints a road with a price label and zones in green, amber or blue; a green or red ghost when placing a building; tapping a person opens the sheet with need bars and a "Considering..." line; overlays tint the map with a legend; Bulldoze removes things; Undo appears after building; after building a school, a message appears and more young people choose to study over the next years.
+
+=====================================
+PHASE 7: FAMILIES, BONDS AND LIFE STORIES (build when I say Build Phase 7)
+=====================================
+1. BIRTHS: when a baby is born, show a small message with the family name and wealth tier, and call a sound hook (silent for now).
+2. FAMILY BACKGROUND: richer families live in larger homes and poorer families in smaller ones. Show the wealth tier in the person's sheet.
+3. BONDS: when a person is selected, draw thin gold lines (or glowing dots) to their partner, children and closest friends, and list them in the sheet with the relationship type.
+4. LIFE STORIES: write one readable sentence for every major event (birth, school, first job, partner, children, moving, death) using sentence templates from the content kit, so the tone fits the country and era.
+5. LEGACY: when someone dies, show a small remembrance card (name, age, job, one line about their life) and add them to a Legacy list opened from the status bar.
+6. GENERATIONS: add a generation counter to the status bar that goes up when the oldest founding generation has died.
+YOU SHOULD SEE: a birth message with the family name; bigger houses for rich families and smaller ones for poor families; gold lines from a selected person to family and friends; a readable dated life story under Read story; a remembrance card and Legacy list when someone dies; after several minutes a second generation and the counter changing.
+
+=====================================
+PHASE 8: COUNTRY AND ERA KITS (build when I say Build Phase 8)
+=====================================
+Build the kit system in /src/content/kits. One kit is one data file with: name; palette (ground, roads, water, roofs, walls, accents); building looks per type (shape, roof form, height, colours); clothing colours and skin tone range; first and family name lists; jobs with income; vegetation; road type (dirt, stone, paved); props (lanterns, wells, stalls); life-story sentence templates; starting town fund and prices.
+Build now:
+1. EGYPT, ANCIENT TIMES: mud-brick and stone, flat roofs, sandy and green palette, palms, a river, a pyramid on the horizon, linen clothing. Jobs: farmer, weaver, scribe, boatman, builder, priest.
+2. KIT_2 and KIT_3 as placeholders with the same structure and simple content. I will choose their countries and eras later.
+The Setup screen picks the matching kit, or the default kit with the placeholder note. Everything in the sim and in the drawing that changes by place must read from the kit.
+YOU SHOULD SEE: choosing Egypt and Ancient times gives a clearly Egyptian town (sandy ground, palms, a pyramid far away, Egyptian names and jobs); any other country shows the placeholder note and a default look; adding a new kit only needs a new data file.
+
+=====================================
+PHASE 9: MUSIC AND SOUND (build when I say Build Phase 9)
+=====================================
+Build an audio manager in /src/audio.
+- Sound starts only after the player's first tap (phones block autoplay). Show a small "Tap to begin" moment if needed.
+- Settings has a master volume slider, separate music and effects volume and a mute button. Add a mute button to the status bar too.
+- Music is layered and cross-fades smoothly (about 4 seconds) by time of day: Morning (soft, hopeful, light percussion), Afternoon (warm, busy, rhythmic), Evening (golden, slower, reflective), Night (quiet, lantern-lit, sparse).
+- Each kit has its own instruments. Ancient Egypt: harp, flute, frame drum, soft strings.
+- Cues: intro theme, UI tap, construction thud, blocked-build buzz, birth (gentle chime), death (soft low tone), school or clinic opened (short bright motif).
+- Ambient sounds: very soft footsteps, market chatter, wind, river, night insects, lantern crackle. Loudness follows zoom level and time of day.
+- Audio files go in /public/audio and are listed in one manifest file per kit. Until real files exist, use placeholder sounds generated with the Web Audio API (simple tones and noise) so everything can be tested. Replacing a placeholder must only need a file drop and a manifest edit.
+- Keep files small and load only the current kit's audio.
+YOU SHOULD SEE AND HEAR: music that changes smoothly as day turns to night; sounds when you place buildings, when a baby is born and when someone dies; working volume sliders and mute; nothing playing before the first tap.
+
+=====================================
+PHASE 10: ART STYLE (build when I say Build Phase 10)
+=====================================
+Do not change any simulation logic. Make the town cinematic, in the mood of Blue Eye Samurai (mood only, never copy):
+- Bold dark outlines on buildings, people and props.
+- Flat painterly shading with two or three tone steps (cel shading).
+- A warm dusk colour grade: indigo shadows, crimson and gold highlights, a soft dark vignette at the screen edges.
+- Soft glow on lanterns, lit windows and fires, kept light for performance.
+- Better shapes: roofs with edges, visible doors and windows, market stalls with striped awnings, varied trees, crop fields, a river with moving ripples.
+- People: hair, clothes in the kit's colours, a simple walking animation (swinging legs and arms), smaller children and slightly stooped elders.
+- Weather: clear and rain, with wet-looking roads and rain streaks.
+- Quality setting: Low, Medium, High in Settings, set to Low automatically on slow phones. Keep at least 30 fps on Low.
+YOU SHOULD SEE: dark outlines and flat ink-like shading on everything; a warm dusk glow, soft vignette and glowing lanterns; people with hair and clothes swinging their arms and legs; rain you can switch on with wet roads; smooth running on your phone.
+
+=====================================
+PHASE 11: SAVE AND POLISH (build when I say Build Phase 11)
+=====================================
+1. Autosave the world (seed, settings, full simulation state, camera position) in the browser every minute and when the app closes. Add Continue, New World and Delete Save buttons.
+2. Settings screen: sound controls, graphics quality, show or hide fps, replay intro, and a short "How to play" page with the controls.
+3. First-time tutorial: three short tips shown once (drag to move, tap a person, tap a building to build).
+4. Speed check: reduce load time and memory and remove anything wasteful.
+5. If everyone dies, show "The town has fallen quiet" with options to start again or keep watching. A hidden browser tab pauses the clock.
+6. A friendly error screen with a Reload button if something fails.
+YOU SHOULD SEE: after closing and reopening, a Continue button that brings back the same world; three short tips only the first time; the settings and How to play pages; the "town has fallen quiet" message when everyone has died; a game that feels finished and stable.
+
+NOW BUILD PHASE 1 ONLY, THEN STOP AND WAIT.
+Before you start
+* Choose the second and third country and era before Phase 8, or leave them as placeholders.
+* The intro story in Phase 2 is a first version in a cinematic, poetic tone. Change the words any time.
+* If the builder starts changing earlier phases, tell it: Do not change anything outside this phase.
+* Check the licence of any music or art you add later before releasing the game.
