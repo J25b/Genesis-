@@ -126,11 +126,11 @@ export const EGYPT_ANCIENT_KIT: ContentKit = {
     bulldoze: 5,
   },
   instruments: {
-    name: 'Harp, Reed Flute & Frame Drum',
-    melodyWave: 'triangle',
+    name: 'Harp, Reed Flute & Warm Strings',
+    melodyWave: 'sine',
     bassWave: 'sine',
-    // Hijaz / Double Harmonic minor-tinged Nile pentatonic scale
-    scaleHz: [220, 233.08, 277.18, 293.66, 329.63, 349.23, 415.3, 440],
+    // Warm serene pentatonic scale (A3, C4, D4, E4, G4, A4, C5)
+    scaleHz: [220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25],
   },
   templates: {
     birth: [

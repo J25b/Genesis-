@@ -28,7 +28,7 @@ import type {
 } from './types';
 
 const SEASONS: SeasonName[] = ['Spring', 'Summer', 'Autumn', 'Winter'];
-const DAY_CYCLES_PER_YEAR = 6;
+const DAY_CYCLES_PER_YEAR = 3;
 
 export function getLifeStageForAge(age: number): LifeStage {
   if (age < 3) return 'infant';
@@ -260,7 +260,7 @@ export function createInitialSimState(config: CreateSimConfig): SimState {
     dayTime: 0.32, // Soft morning light at start
     season: 'Spring',
     speed: 1,
-    secondsPerYear: 25,
+    secondsPerYear: 60,
     generation: 1,
     weather: 'clear',
     nextPersonId: 1,
@@ -975,8 +975,8 @@ function stepPeopleMovement(
         Math.round(p.pos.x),
         Math.round(p.pos.z)
       );
-      const speedMult = currentTile && currentTile.road ? 1.55 : 1.0;
-      const moveSpeed = 1.9 * speedMult * Math.max(1, state.speed * 0.6);
+      const speedMult = currentTile && currentTile.road ? 1.45 : 1.0;
+      const moveSpeed = 1.05 * speedMult * Math.max(1, state.speed * 0.55);
       const step = Math.min(dist, moveSpeed * dtSeconds);
       p.pos.x += (dx / dist) * step;
       p.pos.z += (dz / dist) * step;
@@ -1032,6 +1032,30 @@ export function stepSimulation(
       tryDeathsAndNeeds(state, rng, kit);
       updateAdvisorTips(state);
       updateGenerationCounter(state);
+
+      const aliveNow = state.people.filter((p) => p.alive && !p.leftTown).length;
+      if (aliveNow >= 25 && !state.news.some((n) => n.text.includes('25 living souls'))) {
+        const msg = 'The settlement grew to 25 living souls — a bustling village takes shape.';
+        pushNews(state, msg, 'milestone');
+        state.pendingMilestoneBanner = msg;
+      } else if (aliveNow >= 35 && !state.news.some((n) => n.text.includes('35 living souls'))) {
+        const msg = '35 citizens now call the town home — thriving across households.';
+        pushNews(state, msg, 'milestone');
+        state.pendingMilestoneBanner = msg;
+      } else if (state.year % 2 === 0 && !state.news.some((n) => n.year === state.year)) {
+        const avgHappy =
+          aliveNow > 0
+            ? Math.round(
+                state.people.reduce((sum, p) => sum + p.needs.happiness, 0) / aliveNow
+              )
+            : 0;
+        pushNews(
+          state,
+          `Year ${state.year} closed calmly: ${aliveNow} citizens, average mood ${avgHappy}/100.`,
+          'milestone'
+        );
+      }
+
       if (state.allDead) break;
     }
   }

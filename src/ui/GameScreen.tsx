@@ -5,6 +5,7 @@ import {
   Building2,
   CloudRain,
   Coins,
+  Compass,
   Eraser,
   Eye,
   Frown,
@@ -57,6 +58,7 @@ import {
 } from '../sim';
 import { GameModals } from './GameModals';
 import { useGameState } from './gameState';
+import { GuidedTour, type TourStage } from './GuidedTour';
 import { Minimap } from './Minimap';
 import { PersonSheet } from './PersonSheet';
 import { saveWorld } from './storage';
@@ -119,12 +121,6 @@ function computeTileRect(a: TileCoord, b: TileCoord): TileCoord[] {
   return coords;
 }
 
-const TUTORIAL_STEPS = [
-  'Drag with one finger to move around your town. Pinch to zoom.',
-  'Tap any person walking the roads to read their life story and free-will choices.',
-  'Tap Roads, Zones, or Buildings below to shape the town as generations grow.',
-];
-
 export function GameScreen() {
   const {
     country,
@@ -137,8 +133,10 @@ export function GameScreen() {
     showFps,
     tutorialSeen,
     toolHintSeen,
+    tourRequested,
     markTutorialSeen,
     markToolHintSeen,
+    clearTourRequest,
     setCurrentScreen,
     activeSimRef,
     setActiveSimRef,
@@ -173,6 +171,9 @@ export function GameScreen() {
         startingPeople: startingPeople || 20,
       });
     }
+    if (simRef.current.secondsPerYear < 60) {
+      simRef.current.secondsPerYear = 60;
+    }
   }
 
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -186,7 +187,7 @@ export function GameScreen() {
   const [selectedPersonId, setSelectedPersonId] = useState<number | null>(null);
   const [selectedTileCoord, setSelectedTileCoord] = useState<TileCoord | null>(null);
   const [activeModal, setActiveModal] = useState<
-    'none' | 'budget' | 'news' | 'legacy' | 'advisor'
+    'none' | 'budget' | 'news' | 'legacy' | 'advisor' | 'progress'
   >('none');
 
   const [dragPricePopup, setDragPricePopup] = useState<{
@@ -202,10 +203,19 @@ export function GameScreen() {
     childName: string;
   } | null>(null);
   const [deathCard, setDeathCard] = useState<LegacyRecord | null>(null);
-  const [tutorialStep, setTutorialStep] = useState<number>(tutorialSeen ? -1 : 0);
+  const [tourStage, setTourStage] = useState<TourStage>(() =>
+    !tutorialSeen || tourRequested ? 'welcome' : 'closed'
+  );
   const [showToolHint, setShowToolHint] = useState<boolean>(false);
   const [keepWatchingDead, setKeepWatchingDead] = useState<boolean>(false);
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(() => audioManager.isUnlocked());
+
+  useEffect(() => {
+    if (tourRequested) {
+      setTourStage('welcome');
+      clearTourRequest();
+    }
+  }, [tourRequested, clearTourRequest]);
 
   const activeToolRef = useRef<SubTool | null>(activeTool);
   activeToolRef.current = activeTool;
@@ -784,46 +794,61 @@ export function GameScreen() {
   return (
     <section className="relative flex-1 flex flex-col h-full overflow-hidden bg-[#0d0d14] select-none">
       {/* TOP STATUS BAR */}
-      <header className="relative z-20 shrink-0 border-b border-[#d9a441]/30 bg-[#1a1a26] px-2.5 py-1.5 flex items-center justify-between gap-1">
+      <header className="relative z-20 shrink-0 border-b border-[#d9a441]/30 bg-[#1a1a26] px-2 py-1.5 flex items-center justify-between gap-0.5">
         <button
           type="button"
           onClick={() => setActiveModal(activeModal === 'budget' ? 'none' : 'budget')}
-          className="min-h-[44px] px-2 rounded-lg flex items-center gap-1 text-xs font-semibold text-[#d9a441] hover:bg-[#0d0d14]/50 cursor-pointer"
+          className="min-h-[44px] px-1.5 rounded-lg flex items-center gap-1 text-xs font-semibold text-[#d9a441] hover:bg-[#0d0d14]/50 cursor-pointer"
           aria-label="Town treasury"
         >
-          <Coins size={15} />
+          <Coins size={14} />
           <span className="tabular-nums">{sim.fund}</span>
         </button>
 
-        <div className="text-center leading-tight min-w-0">
+        <button
+          type="button"
+          onClick={() => {
+            audioManager.playCue('tap');
+            setActiveModal(activeModal === 'progress' ? 'none' : 'progress');
+          }}
+          aria-label="Town progress and stage"
+          className="min-h-[44px] px-1.5 rounded-lg text-center leading-tight min-w-0 hover:bg-[#0d0d14]/50 cursor-pointer flex flex-col justify-center"
+        >
           <p className="text-xs font-semibold text-[#f3e5c0] tabular-nums truncate">
             Yr {sim.year} · {sim.season}
           </p>
-          <p className="text-xs text-[#b8a98a] tabular-nums">
-            Gen {sim.generation}
+          <p className="text-xs text-[#d9a441] tabular-nums flex items-center justify-center gap-1">
+            <Compass size={12} className="shrink-0" />
+            <span>Gen {sim.generation}</span>
           </p>
-        </div>
+          <span className="mt-0.5 block h-0.5 w-full rounded-full bg-[#0d0d14] overflow-hidden">
+            <span
+              className="block h-full bg-[#d9a441]"
+              style={{ width: `${Math.round(Math.max(6, sim.yearFraction * 100))}%` }}
+            />
+          </span>
+        </button>
 
         <button
           type="button"
           onClick={() => setActiveModal(activeModal === 'legacy' ? 'none' : 'legacy')}
-          className="min-h-[44px] px-2 rounded-lg flex items-center gap-1 text-xs font-semibold text-[#f3e5c0] hover:bg-[#0d0d14]/50 cursor-pointer"
+          className="min-h-[44px] px-1.5 rounded-lg flex items-center gap-1 text-xs font-semibold text-[#f3e5c0] hover:bg-[#0d0d14]/50 cursor-pointer"
           aria-label="Population and town legacy"
         >
-          <Users size={15} className="text-[#d9a441]" />
+          <Users size={14} className="text-[#d9a441]" />
           <span className="tabular-nums">{alivePeople.length}</span>
         </button>
 
         <div
-          className="flex items-center justify-center px-1"
+          className="flex items-center justify-center px-0.5"
           title={`Town mood: ${Math.round(avgHappiness)}`}
         >
           {avgHappiness >= 64 ? (
-            <Smile size={18} className="text-[#46b877]" />
+            <Smile size={17} className="text-[#46b877]" />
           ) : avgHappiness >= 42 ? (
-            <Meh size={18} className="text-[#d9a441]" />
+            <Meh size={17} className="text-[#d9a441]" />
           ) : (
-            <Frown size={18} className="text-[#e06a6a]" />
+            <Frown size={17} className="text-[#e06a6a]" />
           )}
         </div>
 
@@ -835,11 +860,11 @@ export function GameScreen() {
               sim.advisorTips.forEach((t) => (t.seen = true));
               setActiveModal(activeModal === 'advisor' ? 'none' : 'advisor');
             }}
-            className="relative min-h-[44px] min-w-[40px] flex items-center justify-center text-[#f3e5c0] cursor-pointer"
+            className="relative min-h-[44px] min-w-[36px] flex items-center justify-center text-[#f3e5c0] cursor-pointer"
           >
             <Bell size={16} />
             {unreadAdvisor && (
-              <span className="absolute top-2.5 right-2 h-2 w-2 rounded-full bg-[#d9a441]" />
+              <span className="absolute top-2.5 right-1.5 h-2 w-2 rounded-full bg-[#d9a441]" />
             )}
           </button>
 
@@ -850,7 +875,7 @@ export function GameScreen() {
               sim.weather = sim.weather === 'clear' ? 'rain' : 'clear';
               setTickUi((n) => n + 1);
             }}
-            className="min-h-[44px] min-w-[40px] flex items-center justify-center text-[#f3e5c0] cursor-pointer"
+            className="min-h-[44px] min-w-[36px] flex items-center justify-center text-[#f3e5c0] cursor-pointer"
           >
             {sim.weather === 'rain' ? (
               <CloudRain size={16} className="text-[#7aaee8]" />
@@ -866,7 +891,7 @@ export function GameScreen() {
               audioManager.unlock();
               setSoundOn(!soundOn);
             }}
-            className="min-h-[44px] min-w-[40px] flex items-center justify-center text-[#f3e5c0] cursor-pointer"
+            className="min-h-[44px] min-w-[36px] flex items-center justify-center text-[#f3e5c0] cursor-pointer"
           >
             {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} className="text-[#b8a98a]" />}
           </button>
@@ -878,7 +903,7 @@ export function GameScreen() {
               persistCurrentWorld();
               setCurrentScreen('settings');
             }}
-            className="min-h-[44px] min-w-[40px] flex items-center justify-center text-[#f3e5c0] cursor-pointer"
+            className="min-h-[44px] min-w-[36px] flex items-center justify-center text-[#f3e5c0] cursor-pointer"
           >
             <Settings size={16} />
           </button>
@@ -1037,28 +1062,44 @@ export function GameScreen() {
           )}
         </div>
 
-        {/* First-time 3-step Tutorial Tip */}
-        {tutorialStep >= 0 && tutorialStep < TUTORIAL_STEPS.length && (
-          <div className="absolute inset-x-4 bottom-3 z-30 genesis-panel rounded-xl p-3.5 flex items-center justify-between gap-3">
-            <p className="text-xs leading-relaxed text-[#f3e5c0]">
-              {tutorialStep + 1}/3 · {TUTORIAL_STEPS[tutorialStep]}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                if (tutorialStep + 1 >= TUTORIAL_STEPS.length) {
-                  setTutorialStep(-1);
-                  markTutorialSeen();
-                } else {
-                  setTutorialStep((s) => s + 1);
-                }
-              }}
-              className="min-h-[44px] shrink-0 rounded-lg bg-[#d9a441] px-3.5 py-2 text-xs font-bold text-[#0d0d14] cursor-pointer"
-            >
-              {tutorialStep === 2 ? 'Got it' : 'Next'}
-            </button>
-          </div>
-        )}
+        {/* First-timer Welcome Guide & 5-Step Guided Tour */}
+        <GuidedTour
+          stage={tourStage}
+          onStartTour={() => {
+            audioManager.playCue('tap');
+            rendererRef.current?.setCameraTarget(9.5, 11);
+            setTourStage('step_0');
+          }}
+          onNextStep={() => {
+            audioManager.playCue('tap');
+            if (tourStage === 'step_0') setTourStage('step_1');
+            else if (tourStage === 'step_1') setTourStage('step_2');
+            else if (tourStage === 'step_2') setTourStage('step_3');
+            else if (tourStage === 'step_3') setTourStage('step_4');
+            else {
+              setTourStage('closed');
+              markTutorialSeen();
+            }
+          }}
+          onSkip={() => {
+            audioManager.playCue('tap');
+            setTourStage('closed');
+            markTutorialSeen();
+          }}
+          onInspectSamplePerson={() => {
+            const first = alivePeople[0];
+            if (first) {
+              audioManager.playCue('tap');
+              rendererRef.current?.setCameraTarget(first.pos.x, first.pos.z);
+              setSelectedPersonId(first.id);
+              setSelectedTileCoord(null);
+            }
+          }}
+          onOpenProgressSample={() => {
+            audioManager.playCue('tap');
+            setActiveModal('progress');
+          }}
+        />
 
         {/* Phase 11: Town has fallen quiet overlay */}
         {sim.allDead && !keepWatchingDead && (

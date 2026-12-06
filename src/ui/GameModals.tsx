@@ -1,15 +1,20 @@
-// Overlay modals for Budget, Event Log, Legacy Archive, and Advisor speech bubbles.
+// Overlay modals for Budget, Event Log, Legacy Archive, Town Progress, and Advisor speech bubbles.
 import { X } from 'lucide-react';
 import type { AdvisorTip, SimState } from '../sim';
+import { TownProgressModal } from './TownProgressModal';
 
 interface ModalProps {
   sim: SimState;
-  activeModal: 'none' | 'budget' | 'news' | 'legacy' | 'advisor';
+  activeModal: 'none' | 'budget' | 'news' | 'legacy' | 'advisor' | 'progress';
   onClose: () => void;
 }
 
 export function GameModals({ sim, activeModal, onClose }: ModalProps) {
   if (activeModal === 'none') return null;
+
+  if (activeModal === 'progress') {
+    return <TownProgressModal sim={sim} onClose={onClose} />;
+  }
 
   if (activeModal === 'advisor') {
     const tip: AdvisorTip | undefined = sim.advisorTips[0];

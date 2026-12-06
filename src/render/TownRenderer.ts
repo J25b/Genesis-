@@ -15,7 +15,13 @@ import {
   createOutlineMaterial,
   type PersonRig,
 } from './meshBuilders';
-import { createCelGradientMap, createRoadTexture } from './textures';
+import {
+  createCelGradientMap,
+  createGroundTexture,
+  createRoadTexture,
+  createWallTexture,
+  createWaterTexture,
+} from './textures';
 
 export type QualityLevel = 'low' | 'medium' | 'high';
 export type MapOverlayMode = 'none' | 'education' | 'health' | 'happiness' | 'wealth';
@@ -69,10 +75,15 @@ export class TownRenderer {
 
   // Shared materials / textures
   private gradientMap: THREE.DataTexture;
+  private groundTex: THREE.CanvasTexture;
+  private waterTex: THREE.CanvasTexture;
+  private wallTex: THREE.CanvasTexture;
   private outlineMat: THREE.MeshBasicMaterial;
   private roadTexDry: THREE.CanvasTexture;
   private roadTexWet: THREE.CanvasTexture;
   private roadMat: THREE.MeshToonMaterial;
+  private fireflies: THREE.Points;
+  private fireflyMat: THREE.PointsMaterial;
 
   // Instanced meshes
   private landTilesMesh: THREE.InstancedMesh;
@@ -209,8 +220,11 @@ export class TownRenderer {
     this.fillLight.position.set(-14, 10, -12);
     this.scene.add(this.fillLight);
 
-    // Materials
+    // Materials & Painterly Textures
     this.gradientMap = createCelGradientMap();
+    this.groundTex = createGroundTexture();
+    this.waterTex = createWaterTexture(kit.palette.water);
+    this.wallTex = createWallTexture();
     this.outlineMat = createOutlineMaterial();
     this.roadTexDry = createRoadTexture(kit.palette.road, false);
     this.roadTexWet = createRoadTexture('#3c3947', true);
@@ -222,6 +236,7 @@ export class TownRenderer {
     // Extended surrounding world apron so town never floats in void
     const apronMat = new THREE.MeshToonMaterial({
       color: kit.palette.groundAlt,
+      map: this.groundTex,
       gradientMap: this.gradientMap,
     });
     const apron = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), apronMat);
@@ -237,7 +252,11 @@ export class TownRenderer {
     const tileGeo = new THREE.BoxGeometry(0.98, 0.12, 0.98);
     this.landTilesMesh = new THREE.InstancedMesh(
       tileGeo,
-      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: this.gradientMap }),
+      new THREE.MeshToonMaterial({
+        color: 0xffffff,
+        map: this.groundTex,
+        gradientMap: this.gradientMap,
+      }),
       MAX_GRID_INSTANCES
     );
     this.landTilesMesh.receiveShadow = true;
@@ -246,7 +265,11 @@ export class TownRenderer {
     const hillGeo = new THREE.BoxGeometry(1.02, 1.0, 1.02);
     this.hillTilesMesh = new THREE.InstancedMesh(
       hillGeo,
-      new THREE.MeshToonMaterial({ color: kit.palette.hill, gradientMap: this.gradientMap }),
+      new THREE.MeshToonMaterial({
+        color: kit.palette.hill,
+        map: this.groundTex,
+        gradientMap: this.gradientMap,
+      }),
       MAX_GRID_INSTANCES
     );
     this.hillTilesMesh.castShadow = true;
@@ -257,7 +280,8 @@ export class TownRenderer {
     this.riverTilesMesh = new THREE.InstancedMesh(
       waterGeo,
       new THREE.MeshToonMaterial({
-        color: kit.palette.water,
+        color: 0xffffff,
+        map: this.waterTex,
         gradientMap: this.gradientMap,
       }),
       MAX_GRID_INSTANCES
@@ -313,10 +337,13 @@ export class TownRenderer {
 
     const canopyGeo =
       kit.vegetation === 'palm'
-        ? new THREE.ConeGeometry(0.38, 0.28, 6)
+        ? new THREE.OctahedronGeometry(0.36, 0)
         : kit.vegetation === 'cypress'
           ? new THREE.ConeGeometry(0.24, 0.78, 7)
           : new THREE.DodecahedronGeometry(0.28, 0);
+    if (kit.vegetation === 'palm') {
+      canopyGeo.scale(1.25, 0.42, 1.25);
+    }
     this.treeCanopyMesh = new THREE.InstancedMesh(
       canopyGeo,
       new THREE.MeshToonMaterial({ color: kit.palette.foliage, gradientMap: this.gradientMap }),
@@ -477,6 +504,26 @@ export class TownRenderer {
     this.rainLines.visible = false;
     this.rainLines.frustumCulled = false;
     this.scene.add(this.rainLines);
+
+    // Dusk/Night floating golden fireflies / lantern motes
+    const ffCount = 42;
+    const ffPos = new Float32Array(ffCount * 3);
+    for (let i = 0; i < ffCount; i++) {
+      ffPos[i * 3] = 4 + ((i * 5.7) % 15);
+      ffPos[i * 3 + 1] = 0.45 + (i % 5) * 0.22;
+      ffPos[i * 3 + 2] = 4 + ((i * 7.3) % 16);
+    }
+    const ffGeo = new THREE.BufferGeometry();
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+    this.fireflyMat = new THREE.PointsMaterial({
+      color: 0xf3c969,
+      size: 0.14,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    this.fireflies = new THREE.Points(ffGeo, this.fireflyMat);
+    this.scene.add(this.fireflies);
 
     this.handleResize();
     window.addEventListener('resize', this.handleResize);
@@ -822,6 +869,7 @@ export class TownRenderer {
             tile.building,
             this.kit,
             this.gradientMap,
+            this.wallTex,
             this.outlineMat,
             isOccupied
           );
@@ -897,14 +945,14 @@ export class TownRenderer {
       rig.group.scale.setScalar(scale);
       rig.bodyPivot.rotation.x = p.lifeStage === 'elder' ? 0.16 : 0;
 
-      // Walking limb swing
+      // Walking limb swing (calm strolling tempo)
       if (p.isMoving) {
-        const swing = Math.sin(elapsedSec * 9.5 + p.id) * 0.45;
+        const swing = Math.sin(elapsedSec * 6.0 + p.id) * 0.38;
         rig.leftLeg.rotation.x = swing;
         rig.rightLeg.rotation.x = -swing;
-        rig.leftArm.rotation.x = -swing * 0.85;
-        rig.rightArm.rotation.x = swing * 0.85;
-        rig.bodyPivot.position.y = Math.abs(Math.sin(elapsedSec * 9.5 + p.id)) * 0.03;
+        rig.leftArm.rotation.x = -swing * 0.8;
+        rig.rightArm.rotation.x = swing * 0.8;
+        rig.bodyPivot.position.y = Math.abs(Math.sin(elapsedSec * 6.0 + p.id)) * 0.024;
       } else {
         rig.leftLeg.rotation.x = 0;
         rig.rightLeg.rotation.x = 0;
@@ -1023,10 +1071,12 @@ export class TownRenderer {
     this.hemiLight.color.copy(_hemiSky);
     this.hemiLight.groundColor.copy(_hemiGround);
 
-    // Lantern glow & window warmth at dusk/night
+    // Lantern glow, fireflies & window warmth at dusk/night
     const nightGlow = isNight ? 1 : isDusk ? 0.65 : 0.08;
-    const flicker = 0.88 + 0.12 * Math.sin(elapsedSec * 5.2);
-    this.lanternGlowMat.opacity = nightGlow * 0.34 * flicker;
+    const flicker = 0.88 + 0.12 * Math.sin(elapsedSec * 4.2);
+    this.lanternGlowMat.opacity = nightGlow * 0.36 * flicker;
+    this.fireflyMat.opacity = isNight || isDusk ? nightGlow * 0.65 : 0;
+    this.fireflies.position.y = Math.sin(elapsedSec * 1.1) * 0.14;
 
     const winHex = isNight || isDusk ? 0xffb347 : 0x26293d;
     for (const rec of this.buildingRecords.values()) {
@@ -1035,11 +1085,9 @@ export class TownRenderer {
       }
     }
 
-    // Subtle river ripple animation
-    const riverColor = _color.set(this.kit.palette.water);
-    const shimmer = Math.sin(elapsedSec * 2.2) * 0.04;
-    riverColor.offsetHSL(0, 0, shimmer);
-    (this.riverTilesMesh.material as THREE.MeshToonMaterial).color.copy(riverColor);
+    // Flowing river ripple scroll
+    this.waterTex.offset.y = -(elapsedSec * 0.06) % 1;
+    this.waterTex.offset.x = Math.sin(elapsedSec * 0.5) * 0.02;
   }
 
   private updateRain(state: SimState, deltaSec: number): void {
@@ -1151,6 +1199,9 @@ export class TownRenderer {
       else if (mat) mat.dispose();
     });
     this.gradientMap.dispose();
+    this.groundTex.dispose();
+    this.waterTex.dispose();
+    this.wallTex.dispose();
     this.roadTexDry.dispose();
     this.roadTexWet.dispose();
     this.renderer.dispose();

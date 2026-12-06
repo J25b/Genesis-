@@ -1,6 +1,6 @@
 // Settings screen with audio sliders, graphics quality, FPS toggle, replay intro, save actions, and How to Play.
 import { useState } from 'react';
-import { ArrowLeft, HelpCircle, RotateCcw, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Compass, HelpCircle, RotateCcw, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { audioManager } from '../audio';
 import type { QualityLevel } from '../render';
 import { useGameState } from './gameState';
@@ -24,6 +24,7 @@ export function SettingsScreen() {
     saveAvailable,
     clearSavedWorld,
     activeSimRef,
+    requestTour,
   } = useGameState();
 
   const [howToOpen, setHowToOpen] = useState(false);
@@ -211,6 +212,23 @@ export function SettingsScreen() {
 
         {/* Actions */}
         <div className="space-y-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              audioManager.playCue('tap');
+              requestTour();
+              if (activeSimRef) {
+                setCurrentScreen('game');
+              } else {
+                setCurrentScreen('setup');
+              }
+            }}
+            className="min-h-[46px] w-full rounded-lg border border-[#d9a441]/55 bg-[#1a1a26] px-4 py-2 text-sm font-semibold text-[#d9a441] flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Compass size={16} />
+            <span>Take Guided Tour</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setHowToOpen(true)}

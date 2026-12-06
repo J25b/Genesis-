@@ -1,4 +1,4 @@
-// Composite multi-part Three.js builders for buildings, articulated people, trees, and props with dark ink outlines.
+// Composite multi-part Three.js builders for detailed buildings, articulated people with ground shadows, and outlines.
 import * as THREE from 'three';
 import type { ContentKit } from '../content/kits';
 import type { BuildingType, Person } from '../sim';
@@ -34,6 +34,7 @@ export function buildBuildingMesh(
   type: BuildingType,
   kit: ContentKit,
   gradientMap: THREE.DataTexture,
+  wallTexture: THREE.CanvasTexture,
   outlineMat: THREE.Material,
   isOccupied: boolean
 ): { group: THREE.Group; windowMats: THREE.MeshBasicMaterial[] } {
@@ -52,13 +53,18 @@ export function buildBuildingMesh(
     temple: 'temple',
   };
   const look = kit.buildings[lookMap[type]];
-  const wallMat = new THREE.MeshToonMaterial({ color: look.wallColor, gradientMap });
+  const wallMat = new THREE.MeshToonMaterial({
+    color: look.wallColor,
+    map: wallTexture,
+    gradientMap,
+  });
+  const plinthMat = new THREE.MeshToonMaterial({ color: '#6b5c4d', gradientMap });
   const roofMat = new THREE.MeshToonMaterial({ color: look.roofColor, gradientMap });
   const accentMat = new THREE.MeshToonMaterial({ color: look.accentColor, gradientMap });
   const doorMat = new THREE.MeshToonMaterial({ color: '#1b1518', gradientMap });
 
   if (type === 'well') {
-    const baseGeo = new THREE.CylinderGeometry(0.32, 0.36, 0.28, 10);
+    const baseGeo = new THREE.CylinderGeometry(0.34, 0.38, 0.28, 12);
     const base = new THREE.Mesh(baseGeo, wallMat);
     base.position.y = 0.14;
     base.castShadow = true;
@@ -66,7 +72,7 @@ export function buildBuildingMesh(
     group.add(base);
     addOutlineMesh(base, baseGeo, 1.08, outlineMat);
 
-    const waterGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.04, 10);
+    const waterGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.04, 12);
     const water = new THREE.Mesh(
       waterGeo,
       new THREE.MeshToonMaterial({ color: kit.palette.water, gradientMap })
@@ -74,16 +80,16 @@ export function buildBuildingMesh(
     water.position.y = 0.27;
     group.add(water);
 
-    const postGeo = new THREE.BoxGeometry(0.06, 0.45, 0.06);
+    const postGeo = new THREE.BoxGeometry(0.06, 0.48, 0.06);
     const p1 = new THREE.Mesh(postGeo, accentMat);
-    p1.position.set(-0.26, 0.42, 0);
+    p1.position.set(-0.27, 0.43, 0);
     const p2 = new THREE.Mesh(postGeo, accentMat);
-    p2.position.set(0.26, 0.42, 0);
+    p2.position.set(0.27, 0.43, 0);
     group.add(p1, p2);
 
-    const roofGeo = new THREE.ConeGeometry(0.42, 0.25, 4);
+    const roofGeo = new THREE.ConeGeometry(0.45, 0.26, 4);
     const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.y = 0.72;
+    roof.position.y = 0.74;
     roof.rotation.y = Math.PI / 4;
     roof.castShadow = true;
     group.add(roof);
@@ -93,86 +99,113 @@ export function buildBuildingMesh(
   }
 
   if (type === 'market') {
-    const stallGeo = new THREE.BoxGeometry(0.84, 0.32, 0.72);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.84), plinthMat);
+    plinth.position.y = 0.035;
+    plinth.receiveShadow = true;
+    group.add(plinth);
+
+    const stallGeo = new THREE.BoxGeometry(0.84, 0.3, 0.68);
     const stall = new THREE.Mesh(stallGeo, wallMat);
-    stall.position.y = 0.16;
+    stall.position.y = 0.2;
     stall.castShadow = true;
     stall.receiveShadow = true;
     group.add(stall);
-    addOutlineMesh(stall, stallGeo, 1.06, outlineMat);
+    addOutlineMesh(stall, stallGeo, 1.055, outlineMat);
 
     const awningTex = createAwningTexture(look.roofColor, look.accentColor);
     const awningMat = new THREE.MeshToonMaterial({ map: awningTex, gradientMap });
-    const awningGeo = new THREE.BoxGeometry(0.92, 0.09, 0.84);
+    const awningGeo = new THREE.BoxGeometry(0.94, 0.09, 0.86);
     const awning = new THREE.Mesh(awningGeo, awningMat);
-    awning.position.y = 0.56;
+    awning.position.y = 0.58;
     awning.rotation.x = 0.14;
     awning.castShadow = true;
     group.add(awning);
     addOutlineMesh(awning, awningGeo, 1.05, outlineMat);
 
-    // Corner posts
+    // Goods crates & corner posts
     const postGeo = new THREE.BoxGeometry(0.06, 0.52, 0.06);
     for (const sx of [-0.38, 0.38]) {
       for (const sz of [-0.32, 0.32]) {
         const post = new THREE.Mesh(postGeo, accentMat);
-        post.position.set(sx, 0.26, sz);
+        post.position.set(sx, 0.29, sz);
         group.add(post);
       }
     }
+    const jarGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.16, 8);
+    const jar = new THREE.Mesh(jarGeo, roofMat);
+    jar.position.set(-0.26, 0.42, 0.24);
+    group.add(jar);
+
     return { group, windowMats };
   }
 
-  // Main boxy structure for houses, workshops, schools, clinics, temples
+  // Main structure with stone/earth plinth
   const w = type === 'house_small' ? 0.62 : type === 'house_large' || type === 'temple' ? 0.86 : 0.76;
   const d = type === 'house_small' ? 0.6 : type === 'house_large' || type === 'temple' ? 0.84 : 0.72;
   const h = 0.58 * look.heightScale;
 
+  const plinthGeo = new THREE.BoxGeometry(w * 1.08, 0.08, d * 1.08);
+  const plinth = new THREE.Mesh(plinthGeo, plinthMat);
+  plinth.position.y = 0.04;
+  plinth.receiveShadow = true;
+  group.add(plinth);
+
   const bodyGeo = new THREE.BoxGeometry(w, h, d);
   const body = new THREE.Mesh(bodyGeo, wallMat);
-  body.position.y = h / 2;
+  body.position.y = 0.08 + h / 2;
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
-  addOutlineMesh(body, bodyGeo, 1.055, outlineMat);
+  addOutlineMesh(body, bodyGeo, 1.05, outlineMat);
+
+  const topY = 0.08 + h;
 
   // Roof treatment by kit style
   if (look.roofStyle === 'gabled') {
-    const roofGeo = new THREE.ConeGeometry(Math.max(w, d) * 0.76, h * 0.62, 4);
+    const roofGeo = new THREE.ConeGeometry(Math.max(w, d) * 0.78, h * 0.65, 4);
     const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.y = h + h * 0.3;
+    roof.position.y = topY + h * 0.31;
     roof.rotation.y = Math.PI / 4;
     roof.castShadow = true;
     group.add(roof);
-    addOutlineMesh(roof, roofGeo, 1.06, outlineMat);
+    addOutlineMesh(roof, roofGeo, 1.055, outlineMat);
   } else if (look.roofStyle === 'stepped') {
-    const step1Geo = new THREE.BoxGeometry(w * 1.05, 0.1, d * 1.05);
+    const step1Geo = new THREE.BoxGeometry(w * 1.08, 0.1, d * 1.08);
     const step1 = new THREE.Mesh(step1Geo, roofMat);
-    step1.position.y = h + 0.05;
+    step1.position.y = topY + 0.05;
     step1.castShadow = true;
     group.add(step1);
-    addOutlineMesh(step1, step1Geo, 1.05, outlineMat);
+    addOutlineMesh(step1, step1Geo, 1.045, outlineMat);
 
-    const step2Geo = new THREE.BoxGeometry(w * 0.72, 0.18, d * 0.72);
+    const step2Geo = new THREE.BoxGeometry(w * 0.7, 0.18, d * 0.7);
     const step2 = new THREE.Mesh(step2Geo, accentMat);
-    step2.position.y = h + 0.18;
+    step2.position.y = topY + 0.19;
     step2.castShadow = true;
     group.add(step2);
-    addOutlineMesh(step2, step2Geo, 1.06, outlineMat);
+    addOutlineMesh(step2, step2Geo, 1.055, outlineMat);
   } else {
-    // Flat roof with raised mud-brick parapet rim
-    const rimGeo = new THREE.BoxGeometry(w * 1.06, 0.09, d * 1.06);
+    // Flat roof with raised mud-brick parapet rim & projecting timber roof beams
+    const rimGeo = new THREE.BoxGeometry(w * 1.07, 0.09, d * 1.07);
     const rim = new THREE.Mesh(rimGeo, roofMat);
-    rim.position.y = h + 0.04;
+    rim.position.y = topY + 0.04;
     rim.castShadow = true;
     group.add(rim);
     addOutlineMesh(rim, rimGeo, 1.045, outlineMat);
+
+    const beamGeo = new THREE.BoxGeometry(w + 0.1, 0.035, 0.045);
+    const beamMat = new THREE.MeshToonMaterial({ color: '#4d331f', gradientMap });
+    for (const bz of [-d * 0.25, d * 0.25]) {
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.set(0, topY - 0.05, bz);
+      group.add(beam);
+    }
   }
 
-  // Visible front door
-  const doorGeo = new THREE.BoxGeometry(0.14, Math.min(0.24, h * 0.55), 0.04);
+  // Visible front door with timber lintel
+  const doorH = Math.min(0.24, h * 0.52);
+  const doorGeo = new THREE.BoxGeometry(0.15, doorH, 0.04);
   const door = new THREE.Mesh(doorGeo, doorMat);
-  door.position.set(0, Math.min(0.12, h * 0.27), d / 2 + 0.015);
+  door.position.set(0, 0.08 + doorH / 2, d / 2 + 0.015);
   group.add(door);
 
   // Visible windows on two sides that glow warm orange at night
@@ -182,33 +215,49 @@ export function buildBuildingMesh(
   });
   windowMats.push(winMat);
 
+  const winY = 0.08 + h * 0.56;
   const winFrontL = new THREE.Mesh(winGeo, winMat);
-  winFrontL.position.set(-w * 0.26, h * 0.56, d / 2 + 0.016);
+  winFrontL.position.set(-w * 0.27, winY, d / 2 + 0.016);
   const winFrontR = new THREE.Mesh(winGeo, winMat);
-  winFrontR.position.set(w * 0.26, h * 0.56, d / 2 + 0.016);
+  winFrontR.position.set(w * 0.27, winY, d / 2 + 0.016);
 
   const winSideGeo = new THREE.BoxGeometry(0.03, 0.11, 0.11);
   const winSide1 = new THREE.Mesh(winSideGeo, winMat);
-  winSide1.position.set(w / 2 + 0.016, h * 0.56, -d * 0.15);
+  winSide1.position.set(w / 2 + 0.016, winY, -d * 0.16);
   const winSide2 = new THREE.Mesh(winSideGeo, winMat);
-  winSide2.position.set(w / 2 + 0.016, h * 0.56, d * 0.18);
+  winSide2.position.set(w / 2 + 0.016, winY, d * 0.18);
 
   group.add(winFrontL, winFrontR, winSide1, winSide2);
 
-  // Special civic emblem accents
+  // Architectural civic highlights
   if (type === 'clinic') {
     const bar1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.06), accentMat);
-    bar1.position.set(0, h + 0.16, 0);
+    bar1.position.set(0, topY + 0.15, 0);
     const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), accentMat);
-    bar2.position.set(0, h + 0.16, 0);
+    bar2.position.set(0, topY + 0.15, 0);
     group.add(bar1, bar2);
   } else if (type === 'school') {
-    const pillarGeo = new THREE.CylinderGeometry(0.04, 0.05, h * 0.9, 6);
+    const pillarGeo = new THREE.CylinderGeometry(0.042, 0.052, h * 0.92, 6);
     const pL = new THREE.Mesh(pillarGeo, accentMat);
-    pL.position.set(-w * 0.36, h * 0.45, d / 2 + 0.06);
+    pL.position.set(-w * 0.36, 0.08 + h * 0.46, d / 2 + 0.07);
     const pR = new THREE.Mesh(pillarGeo, accentMat);
-    pR.position.set(w * 0.36, h * 0.45, d / 2 + 0.06);
+    pR.position.set(w * 0.36, 0.08 + h * 0.46, d / 2 + 0.07);
     group.add(pL, pR);
+  } else if (type === 'temple') {
+    // Twin entrance obelisks & gilded sun-disc finial
+    const obGeo = new THREE.CylinderGeometry(0.035, 0.065, h * 0.85, 4);
+    const obL = new THREE.Mesh(obGeo, roofMat);
+    obL.position.set(-w * 0.38, 0.08 + h * 0.42, d / 2 + 0.09);
+    obL.rotation.y = Math.PI / 4;
+    const obR = new THREE.Mesh(obGeo, roofMat);
+    obR.position.set(w * 0.38, 0.08 + h * 0.42, d / 2 + 0.09);
+    obR.rotation.y = Math.PI / 4;
+    const disc = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xf3c969 })
+    );
+    disc.position.set(0, topY + 0.36, 0);
+    group.add(obL, obR, disc);
   }
 
   return { group, windowMats };
@@ -223,6 +272,21 @@ export function buildPersonRig(
   const group = new THREE.Group();
   const bodyPivot = new THREE.Group();
   group.add(bodyPivot);
+
+  // Soft contact shadow disc at feet so people are grounded cleanly
+  const shadowGeo = new THREE.CircleGeometry(0.16, 10);
+  shadowGeo.rotateX(-Math.PI / 2);
+  const shadow = new THREE.Mesh(
+    shadowGeo,
+    new THREE.MeshBasicMaterial({
+      color: 0x07070d,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    })
+  );
+  shadow.position.y = 0.01;
+  group.add(shadow);
 
   const clothColor = kit.clothingColors[person.clothingColorIndex % kit.clothingColors.length];
   const skinColor = kit.skinTones[person.skinToneIndex % kit.skinTones.length];
@@ -249,7 +313,7 @@ export function buildPersonRig(
   addOutlineMesh(head, headGeo, 1.12, outlineMat);
 
   // Hair cap
-  const hairGeo = new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  const hairGeo = new THREE.SphereGeometry(0.091, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.58);
   const hair = new THREE.Mesh(hairGeo, hairMat);
   hair.position.y = 0.518;
   bodyPivot.add(hair);

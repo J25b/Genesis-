@@ -36,6 +36,7 @@ export interface GameStateContextValue {
   showFps: boolean;
   tutorialSeen: boolean;
   toolHintSeen: boolean;
+  tourRequested: boolean;
   saveAvailable: boolean;
   pendingLoadedWorld: SavedWorld | null;
   activeSimRef: SimState | null;
@@ -52,6 +53,8 @@ export interface GameStateContextValue {
   setShowFps: (show: boolean) => void;
   markTutorialSeen: () => void;
   markToolHintSeen: () => void;
+  requestTour: () => void;
+  clearTourRequest: () => void;
   setActiveSimRef: (sim: SimState | null) => void;
   continueSavedWorld: () => boolean;
   clearSavedWorld: () => void;
@@ -78,6 +81,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const [showFps, setShowFps] = useState<boolean>(initialPrefs.showFps);
   const [tutorialSeen, setTutorialSeen] = useState<boolean>(initialPrefs.tutorialSeen);
   const [toolHintSeen, setToolHintSeen] = useState<boolean>(initialPrefs.toolHintSeen);
+  const [tourRequested, setTourRequested] = useState<boolean>(false);
 
   const [saveAvailable, setSaveAvailable] = useState<boolean>(() => hasSavedWorld());
   const [pendingLoadedWorld, setPendingLoadedWorld] = useState<SavedWorld | null>(null);
@@ -134,6 +138,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   const markTutorialSeen = useCallback(() => setTutorialSeen(true), []);
   const markToolHintSeen = useCallback(() => setToolHintSeen(true), []);
+  const requestTour = useCallback(() => setTourRequested(true), []);
+  const clearTourRequest = useCallback(() => setTourRequested(false), []);
 
   const refreshSaveAvailability = useCallback(() => {
     setSaveAvailable(hasSavedWorld());
@@ -183,6 +189,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         showFps,
         tutorialSeen,
         toolHintSeen,
+        tourRequested,
         saveAvailable,
         pendingLoadedWorld,
         activeSimRef,
@@ -199,6 +206,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         setShowFps,
         markTutorialSeen,
         markToolHintSeen,
+        requestTour,
+        clearTourRequest,
         setActiveSimRef,
         continueSavedWorld,
         clearSavedWorld,
